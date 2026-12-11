@@ -155,3 +155,319 @@ export interface ApiErrorBody {
   userErrors?: { field?: string[] | null; message: string }[];
   issues?: { path: string; message: string }[];
 }
+
+/* -------------------------------- Orders -------------------------------- */
+
+export type OrderFinancialStatus =
+  | "AUTHORIZED"
+  | "PAID"
+  | "PARTIALLY_PAID"
+  | "PARTIALLY_REFUNDED"
+  | "PENDING"
+  | "REFUNDED"
+  | "VOIDED"
+  | "EXPIRED";
+
+export type OrderFulfillmentStatus =
+  | "FULFILLED"
+  | "IN_PROGRESS"
+  | "ON_HOLD"
+  | "OPEN"
+  | "PARTIALLY_FULFILLED"
+  | "PENDING_FULFILLMENT"
+  | "RESTOCKED"
+  | "SCHEDULED"
+  | "UNFULFILLED"
+  | "REQUEST_DECLINED";
+
+export interface MoneyBag {
+  shopMoney: { amount: string; currencyCode: string };
+}
+
+export interface OrderListItem {
+  id: string;
+  name: string;
+  createdAt: string;
+  processedAt: string | null;
+  updatedAt: string;
+  closed: boolean;
+  closedAt: string | null;
+  cancelledAt: string | null;
+  displayFinancialStatus: OrderFinancialStatus | null;
+  displayFulfillmentStatus: OrderFulfillmentStatus | null;
+  tags: string[];
+  currentSubtotalLineItemsQuantity: number;
+  customer: { id: string; displayName: string | null; email: string | null } | null;
+  totalPriceSet: MoneyBag;
+  currentTotalPriceSet: MoneyBag;
+}
+
+export interface OrderAddress {
+  name: string | null;
+  address1: string | null;
+  address2: string | null;
+  city: string | null;
+  province: string | null;
+  provinceCode: string | null;
+  zip: string | null;
+  country: string | null;
+  countryCodeV2: string | null;
+  phone: string | null;
+}
+
+export interface OrderLineItem {
+  id: string;
+  title: string;
+  quantity: number;
+  currentQuantity: number;
+  refundableQuantity: number;
+  unfulfilledQuantity: number;
+  sku: string | null;
+  variantTitle: string | null;
+  vendor: string | null;
+  requiresShipping: boolean;
+  taxable: boolean;
+  originalUnitPriceSet: MoneyBag;
+  discountedUnitPriceSet: MoneyBag;
+  originalTotalSet: MoneyBag;
+  variant: { id: string; inventoryItem: { id: string } | null } | null;
+  product: { id: string } | null;
+  image: { url: string; altText: string | null } | null;
+}
+
+export interface OrderFulfillmentLineItem {
+  id: string;
+  quantity: number;
+  lineItem: { id: string; title: string; sku: string | null };
+}
+
+export interface OrderFulfillment {
+  id: string;
+  name: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  deliveredAt: string | null;
+  estimatedDeliveryAt: string | null;
+  inTransitAt: string | null;
+  trackingInfo: { company: string | null; number: string | null; url: string | null }[];
+  fulfillmentLineItems: { nodes: OrderFulfillmentLineItem[] };
+}
+
+export interface OrderTransaction {
+  id: string;
+  kind: string;
+  status: string;
+  createdAt: string;
+  gateway: string | null;
+  errorCode: string | null;
+  amountSet: MoneyBag;
+  parentTransaction: { id: string } | null;
+}
+
+export interface OrderRefund {
+  id: string;
+  createdAt: string;
+  note: string | null;
+  totalRefundedSet: MoneyBag;
+  refundLineItems: {
+    nodes: {
+      quantity: number;
+      restockType: string;
+      lineItem: { id: string; title: string };
+    }[];
+  };
+}
+
+export interface OrderEvent {
+  id: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface OrderDetail {
+  id: string;
+  name: string;
+  note: string | null;
+  tags: string[];
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
+  updatedAt: string;
+  processedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  closed: boolean;
+  closedAt: string | null;
+  confirmed: boolean;
+  displayFinancialStatus: OrderFinancialStatus | null;
+  displayFulfillmentStatus: OrderFulfillmentStatus | null;
+  currencyCode: string;
+  totalPriceSet: MoneyBag;
+  subtotalPriceSet: MoneyBag;
+  totalShippingPriceSet: MoneyBag;
+  totalTaxSet: MoneyBag;
+  totalRefundedSet: MoneyBag;
+  totalOutstandingSet: MoneyBag;
+  currentTotalPriceSet: MoneyBag;
+  currentSubtotalPriceSet: MoneyBag;
+  customer: {
+    id: string;
+    displayName: string | null;
+    email: string | null;
+    phone: string | null;
+    numberOfOrders: string | number | null;
+  } | null;
+  shippingAddress: OrderAddress | null;
+  billingAddress: OrderAddress | null;
+  shippingLines: {
+    nodes: {
+      id: string;
+      title: string | null;
+      code: string | null;
+      source: string | null;
+      originalPriceSet: MoneyBag;
+    }[];
+  };
+  lineItems: { nodes: OrderLineItem[] };
+  fulfillments: OrderFulfillment[];
+  transactions: OrderTransaction[];
+  refunds: OrderRefund[];
+  events: { nodes: OrderEvent[] };
+}
+
+export interface FulfillmentOrderLineItem {
+  id: string;
+  remainingQuantity: number;
+  totalQuantity: number;
+  lineItem: {
+    id: string;
+    title: string;
+    sku: string | null;
+    image: { url: string; altText: string | null } | null;
+  };
+}
+
+export interface FulfillmentOrder {
+  id: string;
+  status: string;
+  requestStatus: string;
+  assignedLocation: { location: { id: string; name: string } | null } | null;
+  lineItems: { nodes: FulfillmentOrderLineItem[] };
+}
+
+/* ------------------------------ Customers ------------------------------ */
+
+export type CustomerState = "DISABLED" | "INVITED" | "ENABLED" | "DECLINED";
+
+export type CustomerMarketingState =
+  | "NOT_SUBSCRIBED"
+  | "PENDING"
+  | "SUBSCRIBED"
+  | "UNSUBSCRIBED"
+  | "REDACTED"
+  | "INVALID";
+
+export type EmailMarketingOptInLevel =
+  | "SINGLE_OPT_IN"
+  | "CONFIRMED_OPT_IN"
+  | "UNKNOWN";
+
+export type SmsMarketingOptInLevel =
+  | "SINGLE_OPT_IN"
+  | "CONFIRMED_OPT_IN"
+  | "UNKNOWN";
+
+export type SmsConsentCollectedFrom = "OTHER" | "SHOPIFY";
+
+export interface MoneyV2 {
+  amount: string;
+  currencyCode: string;
+}
+
+export interface CustomerAddress {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  name: string | null;
+  company: string | null;
+  address1: string | null;
+  address2: string | null;
+  city: string | null;
+  province: string | null;
+  provinceCode: string | null;
+  zip: string | null;
+  country: string | null;
+  countryCodeV2: string | null;
+  phone: string | null;
+}
+
+export interface CustomerEmailMarketingConsent {
+  marketingState: CustomerMarketingState;
+  marketingOptInLevel: EmailMarketingOptInLevel | null;
+  consentUpdatedAt: string | null;
+}
+
+export interface CustomerSmsMarketingConsent {
+  marketingState: CustomerMarketingState;
+  marketingOptInLevel: SmsMarketingOptInLevel | null;
+  consentUpdatedAt: string | null;
+  consentCollectedFrom?: SmsConsentCollectedFrom | null;
+}
+
+export interface CustomerListItem {
+  id: string;
+  displayName: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  state: CustomerState;
+  tags: string[];
+  numberOfOrders: string;
+  createdAt: string;
+  updatedAt: string;
+  amountSpent: MoneyV2;
+  emailMarketingConsent: CustomerEmailMarketingConsent | null;
+  smsMarketingConsent: CustomerSmsMarketingConsent | null;
+  defaultAddress: {
+    city: string | null;
+    province: string | null;
+    provinceCode: string | null;
+    country: string | null;
+    countryCodeV2: string | null;
+  } | null;
+}
+
+export interface CustomerDetail {
+  id: string;
+  displayName: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  note: string | null;
+  tags: string[];
+  state: CustomerState;
+  locale: string | null;
+  verifiedEmail: boolean;
+  taxExempt: boolean;
+  createdAt: string;
+  updatedAt: string;
+  numberOfOrders: string;
+  amountSpent: MoneyV2;
+  emailMarketingConsent: CustomerEmailMarketingConsent | null;
+  smsMarketingConsent: CustomerSmsMarketingConsent | null;
+  defaultAddress: CustomerAddress | null;
+  addresses: CustomerAddress[];
+}
+
+export interface CustomerOrderListItem {
+  id: string;
+  name: string;
+  createdAt: string;
+  displayFinancialStatus: OrderFinancialStatus | null;
+  displayFulfillmentStatus: OrderFulfillmentStatus | null;
+  currentSubtotalLineItemsQuantity: number;
+  currentTotalPriceSet: MoneyBag;
+}

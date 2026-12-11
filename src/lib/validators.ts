@@ -303,3 +303,238 @@ export type CollectionFormData = z.output<typeof collectionFormSchema>;
 export const collectionProductsBodySchema = z.object({
   productIds: z.array(gidSchema("Product")).min(1).max(250),
 });
+
+/* -------------------------------- Orders ------------------------------- */
+
+const ORDER_SORT_KEYS = [
+  "CREATED_AT",
+  "CUSTOMER_NAME",
+  "FINANCIAL_STATUS",
+  "FULFILLMENT_STATUS",
+  "ORDER_NUMBER",
+  "PROCESSED_AT",
+  "TOTAL_PRICE",
+  "UPDATED_AT",
+] as const;
+
+export const orderFinancialStatusSchema = z.enum([
+  "AUTHORIZED",
+  "PAID",
+  "PARTIALLY_PAID",
+  "PARTIALLY_REFUNDED",
+  "PENDING",
+  "REFUNDED",
+  "VOIDED",
+  "EXPIRED",
+]);
+
+export const orderFulfillmentStatusSchema = z.enum([
+  "FULFILLED",
+  "IN_PROGRESS",
+  "ON_HOLD",
+  "OPEN",
+  "PARTIALLY_FULFILLED",
+  "PENDING_FULFILLMENT",
+  "RESTOCKED",
+  "SCHEDULED",
+  "UNFULFILLED",
+  "REQUEST_DECLINED",
+]);
+
+export const orderStatusFilterSchema = z.enum(["OPEN", "CLOSED", "CANCELLED", "ANY"]);
+
+export const orderListQuerySchema = paginationQuerySchema.extend({
+  status: orderStatusFilterSchema.optional(),
+  financialStatus: orderFinancialStatusSchema.optional(),
+  fulfillmentStatus: orderFulfillmentStatusSchema.optional(),
+  customerId: z.string().optional(),
+  createdAtMin: z.string().optional(),
+  createdAtMax: z.string().optional(),
+  sort: z.enum(ORDER_SORT_KEYS).optional(),
+  reverse: z.enum(["true", "false"]).optional(),
+});
+
+export const orderUpdateBodySchema = z.object({
+  note: z.string().max(10_000).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(255)).max(250).optional(),
+  email: z.string().email().nullable().optional(),
+  phone: z.string().max(30).nullable().optional(),
+});
+
+export const orderCancelBodySchema = z.object({
+  reason: z.enum(["CUSTOMER", "DECLINED", "FRAUD", "INVENTORY", "OTHER", "STAFF"]).default("OTHER"),
+  refund: z.boolean().default(true),
+  restock: z.boolean().default(true),
+  notifyCustomer: z.boolean().default(false),
+  staffNote: z.string().max(1000).optional(),
+});
+
+export const orderCloseBodySchema = z.object({}).default({});
+
+export const orderCaptureBodySchema = z.object({
+  amount: z.string().regex(/^\d+(\.\d{1,4})?$/, "Enter a valid amount, e.g. 19.99"),
+  currency: z.string().length(3).optional(),
+  parentTransactionId: gidSchema("OrderTransaction").optional(),
+  finalCapture: z.boolean().optional(),
+});
+
+export const refundLineItemSchema = z.object({
+  lineItemId: gidSchema("LineItem"),
+  quantity: z.coerce.number().int().min(1).max(1_000_000),
+  restockType: z.enum(["NO_RESTOCK", "CANCEL", "RETURN", "LEGACY_RESTOCK"]).default("NO_RESTOCK"),
+  locationId: gidSchema("Location").optional(),
+});
+
+export const refundCreateBodySchema = z.object({
+  note: z.string().max(1000).optional(),
+  notify: z.boolean().default(false),
+  refundLineItems: z.array(refundLineItemSchema).default([]),
+  shipping: z
+    .object({
+      amount: z.string().regex(/^\d+(\.\d{1,4})?$/).optional(),
+      fullRefund: z.boolean().optional(),
+    })
+    .optional(),
+  transactions: z
+    .array(
+      z.object({
+        parentTransactionId: gidSchema("OrderTransaction"),
+        amount: z.string().regex(/^\d+(\.\d{1,4})?$/),
+        gateway: z.string().optional(),
+        kind: z.enum(["REFUND", "SUGGESTED_REFUND"]).default("REFUND"),
+      }),
+    )
+    .default([]),
+});
+
+export const fulfillmentCreateBodySchema = z.object({
+  notifyCustomer: z.boolean().default(true),
+  trackingInfo: z
+    .object({
+      company: z.string().max(255).optional(),
+      number: z.string().max(255).optional(),
+      url: z.string().url().optional(),
+    })
+    .optional(),
+  lineItemsByFulfillmentOrder: z
+    .array(
+      z.object({
+        fulfillmentOrderId: gidSchema("FulfillmentOrder"),
+        fulfillmentOrderLineItems: z
+          .array(
+            z.object({
+              id: gidSchema("FulfillmentOrderLineItem"),
+              quantity: z.coerce.number().int().min(1),
+            }),
+          )
+          .optional(),
+      }),
+    )
+    .min(1, "Pick at least one fulfillment order to fulfill"),
+});
+
+export const fulfillmentTrackingBodySchema = z.object({
+  notifyCustomer: z.boolean().default(false),
+  trackingInfo: z.object({
+    company: z.string().max(255).optional(),
+    numbers: z.array(z.string().min(1).max(255)).max(50).optional(),
+    urls: z.array(z.string().url()).max(50).optional(),
+  }),
+});
+
+/* ------------------------------ Customers ----------------------------- */
+
+const CUSTOMER_SORT_KEYS = [
+  "CREATED_AT",
+  "UPDATED_AT",
+  "NAME",
+  "LOCATION",
+  "ORDERS_COUNT",
+  "LAST_ORDER_DATE",
+  "TOTAL_SPENT",
+] as const;
+
+export const customerMarketingStateSchema = z.enum([
+  "NOT_SUBSCRIBED",
+  "PENDING",
+  "SUBSCRIBED",
+  "UNSUBSCRIBED",
+  "REDACTED",
+  "INVALID",
+]);
+
+export const emailOptInLevelSchema = z.enum(["SINGLE_OPT_IN", "CONFIRMED_OPT_IN", "UNKNOWN"]);
+export const smsOptInLevelSchema = z.enum(["SINGLE_OPT_IN", "CONFIRMED_OPT_IN", "UNKNOWN"]);
+
+export const customerListQuerySchema = paginationQuerySchema.extend({
+  tag: z.string().optional(),
+  emailMarketingState: customerMarketingStateSchema.optional(),
+  smsMarketingState: customerMarketingStateSchema.optional(),
+  hasOrders: z.enum(["true", "false"]).optional(),
+  totalSpentMin: z.string().optional(),
+  totalSpentMax: z.string().optional(),
+  sort: z.enum(CUSTOMER_SORT_KEYS).optional(),
+  reverse: z.enum(["true", "false"]).optional(),
+});
+
+export const mailingAddressSchema = z.object({
+  firstName: z.string().trim().max(255).nullable().optional(),
+  lastName: z.string().trim().max(255).nullable().optional(),
+  company: z.string().trim().max(255).nullable().optional(),
+  address1: z.string().trim().max(255).nullable().optional(),
+  address2: z.string().trim().max(255).nullable().optional(),
+  city: z.string().trim().max(255).nullable().optional(),
+  province: z.string().trim().max(255).nullable().optional(),
+  provinceCode: z.string().trim().max(10).nullable().optional(),
+  zip: z.string().trim().max(32).nullable().optional(),
+  country: z.string().trim().max(255).nullable().optional(),
+  countryCode: z.string().trim().length(2).nullable().optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+});
+
+export const customerCreateBodySchema = z
+  .object({
+    firstName: z.string().trim().max(255).optional(),
+    lastName: z.string().trim().max(255).optional(),
+    email: z.string().email().optional(),
+    phone: z.string().trim().max(30).optional(),
+    note: z.string().max(10_000).optional(),
+    tags: z.array(z.string().trim().min(1).max(255)).max(250).optional(),
+    locale: z.string().max(10).optional(),
+    taxExempt: z.boolean().optional(),
+    addresses: z.array(mailingAddressSchema).max(50).optional(),
+  })
+  .refine(
+    (c) => c.email || c.phone || c.firstName || c.lastName,
+    "At least one of email, phone, or a name is required",
+  );
+
+export const customerUpdateBodySchema = z.object({
+  firstName: z.string().trim().max(255).nullable().optional(),
+  lastName: z.string().trim().max(255).nullable().optional(),
+  email: z.string().email().nullable().optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  note: z.string().max(10_000).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(255)).max(250).optional(),
+  locale: z.string().max(10).nullable().optional(),
+  taxExempt: z.boolean().optional(),
+});
+
+export const customerEmailConsentBodySchema = z.object({
+  marketingState: customerMarketingStateSchema,
+  marketingOptInLevel: emailOptInLevelSchema.optional(),
+  consentUpdatedAt: z.string().optional(),
+});
+
+export const customerSmsConsentBodySchema = z.object({
+  marketingState: customerMarketingStateSchema,
+  marketingOptInLevel: smsOptInLevelSchema.optional(),
+  consentUpdatedAt: z.string().optional(),
+});
+
+export const customerAddressBodySchema = mailingAddressSchema;
+
+export const customerOrdersQuerySchema = z.object({
+  first: z.coerce.number().int().min(1).max(50).optional(),
+  after: z.string().optional(),
+});
