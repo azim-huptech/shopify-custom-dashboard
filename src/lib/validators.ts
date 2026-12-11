@@ -538,3 +538,206 @@ export const customerOrdersQuerySchema = z.object({
   first: z.coerce.number().int().min(1).max(50).optional(),
   after: z.string().optional(),
 });
+
+/* ------------------------------- Discounts ---------------------------- */
+
+const DISCOUNT_SORT_KEYS = ["CREATED_AT", "UPDATED_AT", "STARTS_AT", "ENDS_AT", "TITLE", "ID"] as const;
+
+export const discountStatusFilterSchema = z.enum(["ACTIVE", "EXPIRED", "SCHEDULED"]);
+export const discountMethodFilterSchema = z.enum(["CODE", "AUTOMATIC"]);
+export const discountTypeFilterSchema = z.enum([
+  "BASIC",
+  "BXGY",
+  "FREE_SHIPPING",
+  "APP",
+]);
+
+export const discountListQuerySchema = paginationQuerySchema.extend({
+  status: discountStatusFilterSchema.optional(),
+  method: discountMethodFilterSchema.optional(),
+  type: discountTypeFilterSchema.optional(),
+  sort: z.enum(DISCOUNT_SORT_KEYS).optional(),
+  reverse: z.enum(["true", "false"]).optional(),
+});
+
+const discountNumericId = (prefix: "DiscountCodeNode" | "DiscountAutomaticNode" | "DiscountNode") =>
+  z.string().regex(
+    new RegExp(`^gid://shopify/${prefix}/\\d+`),
+    `Expected a Shopify ${prefix} GID`,
+  );
+
+export const discountGidSchema = z
+  .string()
+  .regex(
+    /^gid:\/\/shopify\/(DiscountNode|DiscountCodeNode|DiscountAutomaticNode)\/\d+/,
+    "Expected a Shopify Discount GID",
+  );
+
+const isoDatetime = z.string().datetime({ offset: true });
+const optionalIsoDatetime = z.union([isoDatetime, z.literal(""), z.null()]).optional().transform((v) => (v ? v : null));
+
+const moneyDecimal = z.string().regex(/^\d+(\.\d{1,4})?$/, "Enter a valid amount, e.g. 19.99");
+const percentage = z.coerce.number().min(0).max(1);
+
+export const combinesWithSchema = z.object({
+  orderDiscounts: z.boolean().default(false),
+  productDiscounts: z.boolean().default(false),
+  shippingDiscounts: z.boolean().default(false),
+});
+
+const customerAllSchema = z.object({
+  all: z.literal(true),
+});
+const customerIdsSchema = z.object({
+  customerIds: z.array(z.string().min(1)).min(1).max(250),
+});
+const customerSegmentsSchema = z.object({
+  segmentIds: z.array(z.string().min(1)).min(1).max(250),
+});
+export const customerSelectionSchema = z
+  .union([customerAllSchema, customerIdsSchema, customerSegmentsSchema])
+  .default({ all: true });
+
+const minSubtotalSchema = z.object({ subtotal: moneyDecimal });
+const minQuantitySchema = z.object({ quantity: z.coerce.number().int().min(1) });
+export const minimumRequirementSchema = z
+  .union([minSubtotalSchema, minQuantitySchema, z.object({ none: z.literal(true) })])
+  .default({ none: true });
+
+const itemsAllSchema = z.object({ all: z.literal(true) });
+const itemsProductsSchema = z.object({
+  productIds: z.array(z.string()).optional().default([]),
+  productVariantIds: z.array(z.string()).optional().default([]),
+});
+const itemsCollectionsSchema = z.object({
+  collectionIds: z.array(z.string()).min(1),
+});
+export const discountItemsSchema = z.union([itemsAllSchema, itemsProductsSchema, itemsCollectionsSchema]);
+
+const valuePercentageSchema = z.object({ percentage });
+const valueFixedAmountSchema = z.object({
+  fixedAmount: z.object({
+    amount: moneyDecimal,
+    appliesOnEachItem: z.boolean().default(false),
+  }),
+});
+export const discountValueSchema = z.union([valuePercentageSchema, valueFixedAmountSchema]);
+
+const customerGetsSchema = z.object({
+  value: discountValueSchema,
+  items: discountItemsSchema,
+  appliesOnOneTimePurchase: z.boolean().optional(),
+  appliesOnSubscription: z.boolean().optional(),
+});
+
+const customerBuysValueSchema = z.union([
+  z.object({ quantity: z.coerce.number().int().min(1) }),
+  z.object({ amount: moneyDecimal }),
+]);
+const customerBuysSchema = z.object({
+  value: customerBuysValueSchema,
+  items: discountItemsSchema,
+});
+
+const destinationAllSchema = z.object({ all: z.literal(true) });
+const destinationCountriesSchema = z.object({
+  countryCodes: z.array(z.string().length(2)).min(1),
+  includeRestOfWorld: z.boolean().default(false),
+});
+export const destinationSelectionSchema = z.union([destinationAllSchema, destinationCountriesSchema]);
+
+const baseCreateFields = {
+  title: z.string().trim().min(1).max(255),
+  startsAt: isoDatetime,
+  endsAt: optionalIsoDatetime,
+  combinesWith: combinesWithSchema.optional(),
+};
+
+const codeFields = {
+  code: z.string().trim().min(1).max(255),
+  appliesOncePerCustomer: z.boolean().optional(),
+  usageLimit: z.coerce.number().int().min(1).nullable().optional(),
+  customerSelection: customerSelectionSchema.optional(),
+};
+
+export const discountCodeBasicCreateSchema = z.object({
+  ...baseCreateFields,
+  ...codeFields,
+  customerGets: customerGetsSchema,
+  minimumRequirement: minimumRequirementSchema.optional(),
+  recurringCycleLimit: z.coerce.number().int().min(1).optional(),
+});
+
+export const discountCodeBasicUpdateSchema = discountCodeBasicCreateSchema.partial().extend({
+  id: z.string().min(1),
+});
+
+export const discountCodeFreeShippingCreateSchema = z.object({
+  ...baseCreateFields,
+  ...codeFields,
+  minimumRequirement: minimumRequirementSchema.optional(),
+  destination: destinationSelectionSchema.optional(),
+  maximumShippingPrice: moneyDecimal.nullable().optional(),
+  appliesOnSubscription: z.boolean().optional(),
+  appliesOnOneTimePurchase: z.boolean().optional(),
+  recurringCycleLimit: z.coerce.number().int().min(1).optional(),
+});
+
+export const discountCodeFreeShippingUpdateSchema = discountCodeFreeShippingCreateSchema.partial().extend({
+  id: z.string().min(1),
+});
+
+export const discountCodeBxgyCreateSchema = z.object({
+  ...baseCreateFields,
+  ...codeFields,
+  customerBuys: customerBuysSchema,
+  customerGets: customerGetsSchema,
+  usesPerOrderLimit: z.coerce.number().int().min(1).nullable().optional(),
+});
+
+export const discountCodeBxgyUpdateSchema = discountCodeBxgyCreateSchema.partial().extend({
+  id: z.string().min(1),
+});
+
+export const discountAutomaticBasicCreateSchema = z.object({
+  ...baseCreateFields,
+  customerGets: customerGetsSchema,
+  minimumRequirement: minimumRequirementSchema.optional(),
+  recurringCycleLimit: z.coerce.number().int().min(1).optional(),
+});
+
+export const discountAutomaticBasicUpdateSchema = discountAutomaticBasicCreateSchema.partial().extend({
+  id: z.string().min(1),
+});
+
+export const discountAutomaticFreeShippingCreateSchema = z.object({
+  ...baseCreateFields,
+  minimumRequirement: minimumRequirementSchema.optional(),
+  destination: destinationSelectionSchema.optional(),
+  maximumShippingPrice: moneyDecimal.nullable().optional(),
+  appliesOnSubscription: z.boolean().optional(),
+  appliesOnOneTimePurchase: z.boolean().optional(),
+  recurringCycleLimit: z.coerce.number().int().min(1).optional(),
+});
+
+export const discountAutomaticFreeShippingUpdateSchema = discountAutomaticFreeShippingCreateSchema.partial().extend({
+  id: z.string().min(1),
+});
+
+export const discountAutomaticBxgyCreateSchema = z.object({
+  ...baseCreateFields,
+  customerBuys: customerBuysSchema,
+  customerGets: customerGetsSchema,
+  usesPerOrderLimit: z.coerce.number().int().min(1).nullable().optional(),
+});
+
+export const discountAutomaticBxgyUpdateSchema = discountAutomaticBxgyCreateSchema.partial().extend({
+  id: z.string().min(1),
+});
+
+export const discountBulkActionSchema = z.object({
+  action: z.enum(["activate", "deactivate", "delete"]),
+  ids: z.array(discountGidSchema).min(1).max(100),
+});
+
+export const discountIdBodySchema = z.object({ id: discountGidSchema });

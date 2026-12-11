@@ -471,3 +471,192 @@ export interface CustomerOrderListItem {
   currentSubtotalLineItemsQuantity: number;
   currentTotalPriceSet: MoneyBag;
 }
+
+/* ------------------------------- Discounts ---------------------------- */
+
+export type DiscountStatus = "ACTIVE" | "EXPIRED" | "SCHEDULED";
+export type DiscountClass = "PRODUCT" | "ORDER" | "SHIPPING";
+export type DiscountTypename =
+  | "DiscountCodeBasic"
+  | "DiscountCodeBxgy"
+  | "DiscountCodeFreeShipping"
+  | "DiscountCodeApp"
+  | "DiscountAutomaticBasic"
+  | "DiscountAutomaticBxgy"
+  | "DiscountAutomaticFreeShipping"
+  | "DiscountAutomaticApp";
+
+export interface DiscountListItem {
+  id: string;
+  codeDiscount?: {
+    __typename: DiscountTypename;
+    title: string;
+    codes?: { nodes: { code: string }[] };
+    summary?: string | null;
+    status: DiscountStatus;
+    startsAt: string;
+    endsAt: string | null;
+    usageLimit?: number | null;
+    asyncUsageCount?: number;
+    discountClass?: DiscountClass;
+  } | null;
+}
+
+export interface DiscountMinimumRequirement {
+  __typename: "DiscountMinimumSubtotal" | "DiscountMinimumQuantity";
+  greaterThanOrEqualToSubtotal?: MoneyV2;
+  greaterThanOrEqualToQuantity?: string;
+}
+
+export interface DiscountCombinesWith {
+  orderDiscounts: boolean;
+  productDiscounts: boolean;
+  shippingDiscounts: boolean;
+}
+
+export interface DiscountCustomerAll {
+  __typename: "DiscountCustomerAll";
+  allCustomers: boolean;
+}
+export interface DiscountCustomers {
+  __typename: "DiscountCustomers";
+  customers: { id: string; displayName: string }[];
+}
+export interface DiscountCustomerSegments {
+  __typename: "DiscountCustomerSegments";
+  segments: { id: string; name: string }[];
+}
+export type DiscountCustomerSelection =
+  | DiscountCustomerAll
+  | DiscountCustomers
+  | DiscountCustomerSegments;
+
+export interface DiscountPercentageValue {
+  __typename: "DiscountPercentage";
+  percentage: number;
+}
+export interface DiscountAmountValue {
+  __typename: "DiscountAmount";
+  amount: MoneyV2;
+  appliesOnEachItem: boolean;
+}
+export interface DiscountOnQuantityValue {
+  __typename: "DiscountOnQuantity";
+  quantity: { quantity: string };
+  effect: DiscountPercentageValue | DiscountAmountValue;
+}
+export type DiscountCustomerGetsValue =
+  | DiscountPercentageValue
+  | DiscountAmountValue
+  | DiscountOnQuantityValue;
+
+export interface DiscountProductsItems {
+  __typename: "DiscountProducts";
+  products: { nodes: { id: string; title: string }[] };
+  productVariants: { nodes: { id: string; title: string; product: { title: string } }[] };
+}
+export interface DiscountCollectionsItems {
+  __typename: "DiscountCollections";
+  collections: { nodes: { id: string; title: string }[] };
+}
+export interface DiscountAllItems {
+  __typename: "AllDiscountItems";
+  allItems: boolean;
+}
+export type DiscountItems =
+  | DiscountProductsItems
+  | DiscountCollectionsItems
+  | DiscountAllItems;
+
+export interface DiscountCustomerGets {
+  value: DiscountCustomerGetsValue;
+  items: DiscountItems;
+  appliesOnOneTimePurchase?: boolean;
+  appliesOnSubscription?: boolean;
+}
+
+export interface DiscountCustomerBuys {
+  value:
+    | { __typename: "DiscountQuantity"; quantity: string }
+    | { __typename: "DiscountPurchaseAmount"; amount: string };
+  items: DiscountItems;
+}
+
+export interface BaseDiscountFields {
+  title: string;
+  status: DiscountStatus;
+  startsAt: string;
+  endsAt: string | null;
+  usageLimit?: number | null;
+  appliesOncePerCustomer?: boolean;
+  asyncUsageCount?: number;
+  combinesWith: DiscountCombinesWith;
+  createdAt: string;
+  updatedAt?: string;
+  discountClass: DiscountClass;
+  summary?: string | null;
+}
+
+export interface DiscountCodeBasicDetail extends BaseDiscountFields {
+  __typename: "DiscountCodeBasic";
+  codes: { nodes: { id: string; code: string }[] };
+  customerSelection: DiscountCustomerSelection;
+  customerGets: DiscountCustomerGets;
+  minimumRequirement: DiscountMinimumRequirement | null;
+  shortSummary?: string | null;
+}
+
+export interface DiscountCodeFreeShippingDetail extends BaseDiscountFields {
+  __typename: "DiscountCodeFreeShipping";
+  codes: { nodes: { id: string; code: string }[] };
+  customerSelection: DiscountCustomerSelection;
+  destinationSelection:
+    | { __typename: "DiscountCountryAll"; allCountries: boolean }
+    | { __typename: "DiscountCountries"; countries: string[]; includeRestOfWorld: boolean };
+  minimumRequirement: DiscountMinimumRequirement | null;
+  maximumShippingPrice?: MoneyV2 | null;
+}
+
+export interface DiscountCodeBxgyDetail extends BaseDiscountFields {
+  __typename: "DiscountCodeBxgy";
+  codes: { nodes: { id: string; code: string }[] };
+  customerSelection: DiscountCustomerSelection;
+  customerBuys: DiscountCustomerBuys;
+  customerGets: DiscountCustomerGets;
+  usesPerOrderLimit?: number | null;
+}
+
+export interface DiscountAutomaticBasicDetail extends BaseDiscountFields {
+  __typename: "DiscountAutomaticBasic";
+  customerGets: DiscountCustomerGets;
+  minimumRequirement: DiscountMinimumRequirement | null;
+}
+
+export interface DiscountAutomaticFreeShippingDetail extends BaseDiscountFields {
+  __typename: "DiscountAutomaticFreeShipping";
+  destinationSelection:
+    | { __typename: "DiscountCountryAll"; allCountries: boolean }
+    | { __typename: "DiscountCountries"; countries: string[]; includeRestOfWorld: boolean };
+  minimumRequirement: DiscountMinimumRequirement | null;
+  maximumShippingPrice?: MoneyV2 | null;
+}
+
+export interface DiscountAutomaticBxgyDetail extends BaseDiscountFields {
+  __typename: "DiscountAutomaticBxgy";
+  customerBuys: DiscountCustomerBuys;
+  customerGets: DiscountCustomerGets;
+  usesPerOrderLimit?: number | null;
+}
+
+export type DiscountDetail =
+  | DiscountCodeBasicDetail
+  | DiscountCodeFreeShippingDetail
+  | DiscountCodeBxgyDetail
+  | DiscountAutomaticBasicDetail
+  | DiscountAutomaticFreeShippingDetail
+  | DiscountAutomaticBxgyDetail;
+
+export interface DiscountNode {
+  id: string;
+  discount: DiscountDetail;
+}

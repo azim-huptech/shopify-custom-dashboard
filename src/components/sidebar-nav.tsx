@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, LayoutDashboard, Package, ShoppingCart, Tags, Users } from "lucide-react";
+import { Boxes, LayoutDashboard, Package, Percent, ShoppingCart, Tags, Users } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,7 @@ const links = [
   { href: "/inventory", label: "Inventory", icon: Boxes },
   { href: "/collections", label: "Collections", icon: Tags },
   { href: "/customers", label: "Customers", icon: Users },
+  { href: "/discounts", label: "Discounts", icon: Percent },
 ];
 
 export function SidebarNav() {
