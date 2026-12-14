@@ -72,3 +72,19 @@ model AuditLog {
   @@index([userId])
   @@index([resource])
 }
+
+/// Received Shopify webhooks. `id` is the X-Shopify-Webhook-Id header, which
+/// Shopify guarantees unique per delivery — a duplicate insert means replay.
+model WebhookEvent {
+  id          String    @id
+  topic       String
+  shopDomain  String
+  apiVersion  String?
+  triggeredAt DateTime?
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  error       String?
+
+  @@index([topic, receivedAt])
+  @@index([shopDomain, receivedAt])
+}

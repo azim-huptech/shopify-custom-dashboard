@@ -5,8 +5,9 @@ import { sessionOptions, type AppSession } from "@/lib/auth/session";
 import { permissionKey, requirementForRequest } from "@/lib/auth/permissions";
 
 export const config = {
-  // Everything except Next internals, the sign-in page, auth API, and public assets.
-  matcher: ["/((?!_next/|favicon.ico|sign-in|403|api/auth/|api/health).*)"],
+  // Everything except Next internals, the sign-in page, auth API, public assets,
+  // and the Shopify webhook endpoints (those authenticate via HMAC, not a session).
+  matcher: ["/((?!_next/|favicon.ico|sign-in|403|api/auth/|api/health|api/webhooks/).*)"],
 };
 
 // iron-session needs Node APIs.

@@ -6,6 +6,9 @@ import { verifyCredentials } from "@/lib/auth/user-service";
 import { getSession } from "@/lib/auth/session";
 import { writeAudit } from "@/lib/auth/audit";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const schema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
